@@ -49,26 +49,33 @@ lib/          dependencies, as git submodules at pinned revisions
 | `TalismanStlRenderer` | Binary STL export of the mesh |
 | `TalismanMetadataRenderer` / `TalismanRendererV2` | Assembles the metadata JSON and data URIs |
 | `TalismanTransformationSimulator` | Read-only preview of a transformation's result |
-| `TalismanRendererV3` | Next metadata renderer: seam stroke, per-vertex lighting, core facets — **not yet active**, see below |
+| `TalismanRendererV3` | Metadata renderer before V4: seam stroke, per-vertex lighting, core facets |
 | `TalismanSvgRendererV3` / `TalismanVertexLitHtmlRenderer` | Its lit SVG image and lit HTML/WebGL viewer |
 | `TalismanLitMaterials` / `TalismanVertexLitViewerScript` | Per-material lighting terms and the viewer's script (libraries) |
+| `TalismanRendererV4` | The active metadata renderer: draws every talisman with the engine below |
+| `TalismanStlRendererV2` | Binary STL export of the mesh, for `TalismanRendererV4` |
+| `engine/TalismanEngineV1` | A general on-chain 3D engine: takes a mesh, camera, light and style, writes SVG and an interactive HTML viewer |
+| `engine/TalismanEngineSvgV1` / `engine/TalismanEngineHtmlV1` | The engine's SVG and HTML writers |
+| `engine/TalismanEngineMath` / `TalismanEngineTypes` / `TalismanEngineViewerScript` / `TalismanEngineInspectorScript` | Its fixed-point math, scene types and viewer scripts (libraries) |
+| `shackled/ShackledTalisman` | Renders every Shackled Genesis piece with the engine — see below |
 | `TalismanSwapV1` | **Not yet deployed** — see below |
 | `thevessel/TalismanInCraftWrapper` | Holds one Talisman wrapped in a craft of The Vessel until the craft's holder unwraps it — see below |
 
 `Talismans` reads its renderer and materials table through pointers the owner
 can swap (`setRenderer`, `setMaterials`) or freeze forever (`freezeRenderer`,
-`freezeMaterials`). That is how `TalismanRendererV2` replaced the original
-renderer without touching the token contract, and how `TalismanRendererV3`
-would replace `TalismanRendererV2`.
+`freezeMaterials`). That is how `TalismanRendererV2`, `TalismanRendererV3` and
+`TalismanRendererV4` each replaced the renderer before them without touching the
+token contract. `Talismans.renderer()` names the one in use; today it is
+`TalismanRendererV4`.
 
-### `TalismanRendererV3` is not yet active
+### `engine/` — the Talisman engine
 
-`TalismanRendererV3` and the files it brings — `TalismanSvgRendererV3`,
-`TalismanVertexLitHtmlRenderer`, `TalismanVertexLitViewerScript`,
-`TalismanLitMaterials` and `ITalismanHost`, with `test/TalismanRendererV3.t.sol`
-and `test/TalismanLitMaterials.t.sol` — are published ahead of activation. Until
-`Talismans.setRenderer` points at it, every token renders through
-`TalismanRendererV2`.
+`src/engine/` holds a 3D engine that is not specific to Talismans. A caller
+hands `TalismanEngineV1` a scene (a mesh in WAD fixed point, a camera, a light
+and surface shading) and a style, and gets back an SVG image or a
+self-contained HTML viewer. `TalismanRendererV4` draws every talisman with it,
+and `test/EngineExample.t.sol` shows a minimal contract of its own doing the
+same.
 
 ### `TalismanSwapV1` is not deployed
 
@@ -76,6 +83,14 @@ and `test/TalismanLitMaterials.t.sol` — are published ahead of activation. Unt
 any deployment, for review. Nothing in this repository should be read as a
 commitment that it will ship, or ship in this form. Everything else under
 `src/` corresponds to code that is already live and immutable.
+
+### `shackled/` — Shackled Genesis through the engine
+
+`src/shackled/ShackledTalisman.sol` renders the pieces of Shackled Genesis
+(`0x947600aD1AD2fADF88faF7d30193D363208fC76D`) with the Talisman engine. It
+reads each piece's geometry, colours, lighting and traits live from the
+Shackled contract and writes its own metadata, SVG image and HTML viewer. It
+holds no state and no tokens; it is a read-only view over another collection.
 
 ### `thevessel/` — Talismans wrapped in crafts of The Vessel
 
@@ -129,14 +144,18 @@ forge test --gas-report
 forge fmt --check          # formatting
 ```
 
-At the revision published here the suite is 741 tests across 30 suites, all
-passing. Two further suites, `test/thevessel/TalismanInCraftWrapperFork.t.sol`
-and `test/thevessel/TalismanInCraftWrapperPolicyFork.t.sol` (23 tests), run the
-wrapper against the live Vessel, Talismans and transfer validator on a mainnet
-fork. They are skipped unless `MAINNET_RPC_URL` is set:
+At the revision published here the suite is 918 tests across 41 suites. Four
+further suites (27 tests) run against live contracts on a mainnet fork: the
+wrapper against the Vessel, Talismans and the transfer validator
+(`test/thevessel/TalismanInCraftWrapperFork.t.sol`,
+`test/thevessel/TalismanInCraftWrapperPolicyFork.t.sol`), `TalismanRendererV4`
+against the renderer it replaced, and `ShackledTalisman` against Shackled
+Genesis (the `*ForkTest` contracts in `test/TalismanRendererV4.t.sol` and
+`test/ShackledTalisman.t.sol`). They are skipped unless `MAINNET_RPC_URL` is
+set:
 
 ```sh
-MAINNET_RPC_URL=<mainnet-rpc-url> forge test --match-path 'test/thevessel/*Fork*'
+MAINNET_RPC_URL=<mainnet-rpc-url> forge test --match-contract 'ForkTest'
 ```
 
 ## Reproducing the deployed bytecode
