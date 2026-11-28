@@ -58,6 +58,7 @@ lib/          dependencies, as git submodules at pinned revisions
 | `engine/TalismanEngineSvgV1` / `engine/TalismanEngineHtmlV1` | The engine's SVG and HTML writers |
 | `engine/TalismanEngineMath` / `TalismanEngineTypes` / `TalismanEngineViewerScript` / `TalismanEngineInspectorScript` | Its fixed-point math, scene types and viewer scripts (libraries) |
 | `shackled/ShackledTalisman` | Renders every Shackled Genesis piece with the engine — see below |
+| `shackled/ShackledTalismanWebsite` | A website for those renders, served from the contract over `web3://` — see below |
 | `TalismanSwapV1` | **Not yet deployed** — see below |
 | `thevessel/TalismanInCraftWrapper` | Holds one Talisman wrapped in a craft of The Vessel until the craft's holder unwraps it — see below |
 
@@ -91,6 +92,14 @@ commitment that it will ship, or ship in this form. Everything else under
 reads each piece's geometry, colours, lighting and traits live from the
 Shackled contract and writes its own metadata, SVG image and HTML viewer. It
 holds no state and no tokens; it is a read-only view over another collection.
+
+`src/shackled/ShackledTalismanWebsite.sol` is a website for those renders,
+served from the contract itself. It is an ERC-5219 resource: a `web3://`
+gateway turns each URL path into a `request` call, and the contract answers with
+the index of all 1,024 pieces, a page per piece, or a piece's image, viewer or
+metadata, each read live from `ShackledTalisman` and the Shackled contract.
+`dataURL()` returns the website as a single page for ENS gateways that serve a
+name from a contract call. Like `ShackledTalisman`, it holds no state.
 
 ### `thevessel/` — Talismans wrapped in crafts of The Vessel
 
